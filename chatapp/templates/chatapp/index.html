@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Threaded Local AI</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'chatapp/style.css' %}?v=20260418-9">
+</head>
+<body>
+    <form id="csrfTokenForm" class="hidden-csrf">
+        {% csrf_token %}
+    </form>
+
+    <div class="app-shell">
+        <aside class="thread-rail">
+            <div class="brand">
+                <p class="brand-kicker">NIC AI</p>
+                <h1>Generative Threads</h1>
+            </div>
+            <button id="newThreadBtn" class="new-thread-btn" type="button">+ New Thread</button>
+            <button id="deleteAllThreadsBtn" class="delete-all-btn" type="button">Delete All</button>
+            <div id="threadList" class="thread-list" aria-live="polite"></div>
+        </aside>
+
+        <main class="workspace">
+            <header class="workspace-header">
+                <div>
+                    <p class="workspace-kicker">Memory-enabled assistant</p>
+                    <h2 id="threadTitle">New chat</h2>
+                </div>
+                <div class="model-pill">llama3.2:3b + thread memory</div>
+            </header>
+
+            <section class="chat-stage">
+                <div id="chatBox" class="chat-box"></div>
+                <form id="chatForm" class="composer">
+                    <button id="attachFileButton" class="composer-attach" type="button" aria-label="Attach document">+</button>
+                    <input id="composerDocumentInput" class="composer-file-input" type="file" accept=".txt,.pdf,.docx">
+                    <textarea id="messageInput" placeholder="Ask anything. Memory and thread docs will be used automatically." rows="1" required></textarea>
+                    <button type="submit" id="sendButton" class="send-btn">Send</button>
+                </form>
+                <div id="uploadStatusInline" class="upload-status-inline" aria-live="polite"></div>
+            </section>
+        </main>
+    </div>
+
+    <script src="{% static 'chatapp/app.js' %}?v=20260418-9"></script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 
 import chromadb
@@ -30,9 +31,12 @@ Rules:
 4) Prefer complete and structured answers over one-liners.
 5) If you output code, always wrap it in triple backticks and include the language."""
 
+OLLAMA_URL = (os.getenv("OLLAMA_BASE_URL") or os.getenv("OLLAMA_HOST") or "").strip()
+OLLAMA_CLIENT = ollama.Client(host=OLLAMA_URL) if OLLAMA_URL else ollama.Client()
+
 
 def get_query_embedding(text: str, model: str) -> list[float]:
-    response = ollama.embed(model=model, input=text)
+    response = OLLAMA_CLIENT.embed(model=model, input=text)
     return response["embeddings"][0]
 
 
@@ -84,7 +88,7 @@ Response format:
 - Add key details and examples from context.
 - End with a short 'Sources used' line."""
 
-    response = ollama.chat(
+    response = OLLAMA_CLIENT.chat(
         model=config.chat_model,
         messages=[
             {"role": "system", "content": SYSTEM_PROMPT},

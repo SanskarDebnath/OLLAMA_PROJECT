@@ -1,3 +1,4 @@
+import os
 from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
@@ -25,6 +26,10 @@ class ChunkRecord:
     source: str
     chunk_index: int
     text: str
+
+
+OLLAMA_URL = (os.getenv("OLLAMA_BASE_URL") or os.getenv("OLLAMA_HOST") or "").strip()
+OLLAMA_CLIENT = ollama.Client(host=OLLAMA_URL) if OLLAMA_URL else ollama.Client()
 
 
 def read_txt(path: Path) -> str:
@@ -71,7 +76,7 @@ def chunk_text(text: str, chunk_size: int, overlap: int) -> list[str]:
 
 
 def get_embedding(text: str, model: str) -> list[float]:
-    response = ollama.embed(model=model, input=text)
+    response = OLLAMA_CLIENT.embed(model=model, input=text)
     return response["embeddings"][0]
 
 

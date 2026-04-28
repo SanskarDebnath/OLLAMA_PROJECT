@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama_service
+    ports:
+      - "11434:11434"
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - rag_network
+    # Note: Pull required models before starting the Django app:
+    # docker exec ollama_service ollama pull embeddinggemma
+    # docker exec ollama_service ollama pull llama3.2:3b
+
+  django_app:
+    build: .
+    container_name: django_rag_app
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=True
+      - ALLOWED_HOSTS=localhost,127.0.0.1,django_app
+      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_BASE_URL=http://ollama:11434
+    volumes:
+      - .:/app
+      - django_static:/app/static
+      - uploads:/app/uploads
+      - chroma_db:/app/chroma_db
+    depends_on:
+      - ollama
+    networks:
+      - rag_network
+    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+
+volumes:
+  ollama_data:
+  django_static:
+  uploads:
+  chroma_db:
+
+networks:
+  rag_network:
+    driver: bridge

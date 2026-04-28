@@ -48,6 +48,9 @@ Pull the models used by this app:
 ```bash
 ollama pull embeddinggemma
 ollama pull llama3.2:3b
+ollama pull qwen2.5:7b
+ollama pull mistral:7b
+ollama pull llava:7b
 ```
 
 Verify models are present:
@@ -82,15 +85,23 @@ Open:
 
 1. Open the app in browser.
 2. A new thread is created automatically (or click `+ New Thread`).
-3. Type a message and send.
-4. Attach documents with the `+` button in the composer.
-5. Ask questions about uploaded documents; source chunks are shown under assistant messages.
+3. Pick a model from the composer dropdown.
+4. Type a message and send.
+5. Attach documents with the `Doc` button in the composer.
+6. Attach screenshots or images with the `Image` button when a vision-capable model is selected.
+7. Ask questions about uploaded documents; source chunks are shown under assistant messages.
 
 ## 7) Important Model Config
 
 Current model constants are in `chatapp/rag_utils.py`:
 - embedding model: `embeddinggemma`
-- chat model: `llama3.2:3b`
+- default chat models: `llama3.2:3b`, `qwen2.5:7b`, `mistral:7b`, `llava:7b`
+
+The composer now includes a model dropdown. `llava:7b` is configured as the built-in vision-capable option for image and screenshot prompts.
+
+Optional environment overrides:
+- `OLLAMA_CHAT_MODELS=llama3.2:3b,qwen2.5:7b,mistral:7b,llava:7b`
+- `OLLAMA_DEFAULT_CHAT_MODEL=llama3.2:3b`
 
 If you change model names there, run `ollama pull <new-model>` first.
 

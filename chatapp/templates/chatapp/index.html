@@ -5,12 +5,29 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Threaded Local AI</title>
     {% load static %}
-    <link rel="stylesheet" href="{% static 'chatapp/style.css' %}?v=20260418-9">
+    <link rel="stylesheet" href="{% static 'chatapp/style.css' %}?v=20260428-2">
 </head>
-<body>
+<body data-current-page="{{ current_page }}">
     <form id="csrfTokenForm" class="hidden-csrf">
         {% csrf_token %}
     </form>
+
+    <div id="authGate" class="auth-gate">
+        <div class="auth-card">
+            <p class="auth-kicker">Mongo-backed access</p>
+            <h2>Sign in to your workspace</h2>
+            <p class="auth-copy">Each user gets isolated threads, documents, history, model metadata, and audit logs in MongoDB.</p>
+            <form id="authForm" class="auth-form">
+                <input id="authUsername" type="text" placeholder="Username" autocomplete="username" required>
+                <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password" required>
+                <div class="auth-actions">
+                    <button id="loginBtn" type="button" class="auth-primary-btn">Login</button>
+                    <button id="registerBtn" type="button" class="auth-secondary-btn">Register</button>
+                </div>
+                <p id="authStatus" class="auth-status" aria-live="polite"></p>
+            </form>
+        </div>
+    </div>
 
     <div class="app-shell">
         <aside class="thread-rail">
@@ -18,33 +35,191 @@
                 <p class="brand-kicker">NIC AI</p>
                 <h1>Generative Threads</h1>
             </div>
+            <nav class="rail-nav" aria-label="Workspace pages">
+                <a href="/" class="rail-nav-link{% if current_page == 'chat' %} active{% endif %}" data-page-link="chat">Chat</a>
+                <a href="/models/" class="rail-nav-link{% if current_page == 'models' %} active{% endif %}" data-page-link="models">Models</a>
+                <a href="/settings/" class="rail-nav-link{% if current_page == 'settings' %} active{% endif %}" data-page-link="settings">Settings</a>
+                <a href="/profile/" class="rail-nav-link{% if current_page == 'profile' %} active{% endif %}" data-page-link="profile">Profile</a>
+            </nav>
+            <div class="user-panel">
+                <div>
+                    <p class="user-panel-label">Signed in as</p>
+                    <strong id="currentUsername">Guest</strong>
+                </div>
+                <button id="logoutBtn" class="logout-btn" type="button">Logout</button>
+            </div>
             <button id="newThreadBtn" class="new-thread-btn" type="button">+ New Thread</button>
             <button id="deleteAllThreadsBtn" class="delete-all-btn" type="button">Delete All</button>
             <div id="threadList" class="thread-list" aria-live="polite"></div>
         </aside>
 
         <main class="workspace">
-            <header class="workspace-header">
-                <div>
-                    <p class="workspace-kicker">Memory-enabled assistant</p>
-                    <h2 id="threadTitle">New chat</h2>
-                </div>
-                <div class="model-pill">llama3.2:3b + thread memory</div>
-            </header>
+            <section id="chatPage" class="page-section{% if current_page == 'chat' %} active{% endif %}">
+                <header class="workspace-header">
+                    <div>
+                        <p class="workspace-kicker">Memory-enabled assistant</p>
+                        <h2 id="threadTitle">New chat</h2>
+                    </div>
+                    <div id="modelPill" class="model-pill">{{ chat_model }} + Mongo history</div>
+                </header>
 
-            <section class="chat-stage">
-                <div id="chatBox" class="chat-box"></div>
-                <form id="chatForm" class="composer">
-                    <button id="attachFileButton" class="composer-attach" type="button" aria-label="Attach document">+</button>
-                    <input id="composerDocumentInput" class="composer-file-input" type="file" accept=".txt,.pdf,.docx">
-                    <textarea id="messageInput" placeholder="Ask anything. Memory and thread docs will be used automatically." rows="1" required></textarea>
-                    <button type="submit" id="sendButton" class="send-btn">Send</button>
-                </form>
-                <div id="uploadStatusInline" class="upload-status-inline" aria-live="polite"></div>
+                <section class="chat-stage">
+                    <div id="chatBox" class="chat-box"></div>
+                    <form id="chatForm" class="composer">
+                        <div class="composer-toolbar">
+                            <div class="composer-model-group">
+                                <label for="modelSelect">Model</label>
+                                <select id="modelSelect" class="composer-model-select" aria-label="Select response model"></select>
+                            </div>
+                            <div class="composer-tool-actions">
+                                <button id="attachFileButton" class="composer-tool-btn" type="button" aria-label="Attach document">Doc</button>
+                                <button id="attachImageButton" class="composer-tool-btn" type="button" aria-label="Attach image">Image</button>
+                            </div>
+                        </div>
+                        <input id="composerDocumentInput" class="composer-file-input" type="file" accept=".txt,.pdf,.docx">
+                        <input id="composerImageInput" class="composer-file-input" type="file" accept="image/png,image/jpeg,image/webp">
+                        <div id="imagePreview" class="image-preview hidden"></div>
+                        <div class="composer-main">
+                            <textarea id="messageInput" placeholder="Ask anything. Memory, thread docs, and supported image prompts will be used automatically." rows="1"></textarea>
+                            <button type="submit" id="sendButton" class="send-btn">Send</button>
+                        </div>
+                    </form>
+                    <div id="uploadStatusInline" class="upload-status-inline" aria-live="polite"></div>
+                </section>
+            </section>
+
+            <section id="modelsPage" class="page-section utility-page{% if current_page == 'models' %} active{% endif %}">
+                <header class="workspace-header">
+                    <div>
+                        <p class="workspace-kicker">Model registry</p>
+                        <h2>Model Selection</h2>
+                    </div>
+                    <div id="modelsSummaryPill" class="model-pill">4 local models</div>
+                </header>
+                <div class="utility-grid">
+                    <section class="panel-card panel-card-wide">
+                        <div class="panel-card-header">
+                            <div>
+                                <p class="panel-kicker">Available models</p>
+                                <h3>Pick the default model for new prompts</h3>
+                            </div>
+                        </div>
+                        <div id="modelsLibrary" class="models-library"></div>
+                    </section>
+                    <section class="panel-card">
+                        <div class="panel-card-header">
+                            <div>
+                                <p class="panel-kicker">Composer default</p>
+                                <h3>Preferred model</h3>
+                            </div>
+                        </div>
+                        <p class="panel-copy">Set a preferred local model here. The chat composer will stay in sync.</p>
+                        <div id="preferredModelSummary" class="stat-stack"></div>
+                    </section>
+                </div>
+            </section>
+
+            <section id="settingsPage" class="page-section utility-page{% if current_page == 'settings' %} active{% endif %}">
+                <header class="workspace-header">
+                    <div>
+                        <p class="workspace-kicker">Workspace controls</p>
+                        <h2>Settings</h2>
+                    </div>
+                    <div class="model-pill">Single-template app</div>
+                </header>
+                <div class="utility-grid">
+                    <section class="panel-card">
+                        <div class="panel-card-header">
+                            <div>
+                                <p class="panel-kicker">Chat behavior</p>
+                                <h3>Input and response settings</h3>
+                            </div>
+                        </div>
+                        <div class="settings-list">
+                            <label class="setting-item">
+                                <span>
+                                    <strong>Animate assistant replies</strong>
+                                    <small>Type out the assistant response instead of rendering it instantly.</small>
+                                </span>
+                                <input id="typingAnimationToggle" type="checkbox" checked>
+                            </label>
+                            <label class="setting-item">
+                                <span>
+                                    <strong>Enter sends message</strong>
+                                    <small>Press `Enter` to send and `Shift+Enter` for a new line.</small>
+                                </span>
+                                <input id="enterToSendToggle" type="checkbox" checked>
+                            </label>
+                        </div>
+                    </section>
+                    <section class="panel-card">
+                        <div class="panel-card-header">
+                            <div>
+                                <p class="panel-kicker">Runtime</p>
+                                <h3>Local app status</h3>
+                            </div>
+                        </div>
+                        <div id="settingsRuntimeStats" class="stat-stack"></div>
+                    </section>
+                    <section class="panel-card panel-card-wide">
+                        <div class="panel-card-header">
+                            <div>
+                                <p class="panel-kicker">Notes</p>
+                                <h3>How this workspace is wired</h3>
+                            </div>
+                        </div>
+                        <div class="info-note">
+                            <p>All pages are rendered from the same <code>index.html</code> template. Routes are mapped on the Django side, and the frontend switches the active page section inside one shell.</p>
+                            <p>Documents remain thread-specific. Image prompts are enabled only for models marked as vision-capable.</p>
+                        </div>
+                    </section>
+                </div>
+            </section>
+
+            <section id="profilePage" class="page-section utility-page{% if current_page == 'profile' %} active{% endif %}">
+                <header class="workspace-header">
+                    <div>
+                        <p class="workspace-kicker">User workspace</p>
+                        <h2>Profile</h2>
+                    </div>
+                    <div id="profileStatusPill" class="model-pill">Guest session</div>
+                </header>
+                <div class="utility-grid">
+                    <section class="panel-card">
+                        <div class="panel-card-header">
+                            <div>
+                                <p class="panel-kicker">Account</p>
+                                <h3>User identity</h3>
+                            </div>
+                        </div>
+                        <div id="profileStats" class="stat-stack"></div>
+                    </section>
+                    <section class="panel-card">
+                        <div class="panel-card-header">
+                            <div>
+                                <p class="panel-kicker">Workspace usage</p>
+                                <h3>Thread summary</h3>
+                            </div>
+                        </div>
+                        <div id="profileUsageStats" class="stat-stack"></div>
+                    </section>
+                    <section class="panel-card panel-card-wide">
+                        <div class="panel-card-header">
+                            <div>
+                                <p class="panel-kicker">Current preferences</p>
+                                <h3>Active model and chat settings</h3>
+                            </div>
+                        </div>
+                        <div id="profilePreferences" class="stat-stack"></div>
+                    </section>
+                </div>
             </section>
         </main>
     </div>
 
-    <script src="{% static 'chatapp/app.js' %}?v=20260418-9"></script>
+    {{ available_models|json_script:"availableModelsData" }}
+    {{ chat_model|json_script:"defaultModelData" }}
+    {{ current_page|json_script:"currentPageData" }}
+    <script src="{% static 'chatapp/app.js' %}?v=20260428-2"></script>
 </body>
 </html>
